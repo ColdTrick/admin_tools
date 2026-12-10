@@ -6,6 +6,7 @@ use Elgg\Database\MetadataTable;
 use Elgg\Database\QueryBuilder;
 use Elgg\Email;
 use Elgg\Exceptions\UnexpectedValueException;
+use Elgg\I18n\DateTime;
 use Elgg\Values;
 
 /**
@@ -53,6 +54,8 @@ class Cron {
 		if (empty($setting_type_subtype)) {
 			return;
 		}
+		
+		$cron_start_time = $event->getParam('time');
 		
 		$setting_type_subtype = json_decode($setting_type_subtype, true);
 		$type_subtypes = [];
@@ -117,6 +120,16 @@ class Cron {
 					$qb->compare("{$main_alias}.entity_guid", 'NOT IN', $not_scanned->getSQL()),
 					$qb->compare("{$main_alias}.entity_guid", 'IN', $rescanned->getSQL()),
 				], 'OR');
+			};
+		} else {
+			// don't include just processed entities
+			$options['wheres'][] = function(QueryBuilder $qb, $main_alias) use ($cron_start_time) {
+				$marked = $qb->subquery(MetadataTable::TABLE_NAME);
+				$marked->select('entity_guid')
+					->where($qb->compare('name', '=', 'admin_tools_deadlink_scanned', ELGG_VALUE_STRING))
+					->andWhere($qb->compare('value', '>=', $cron_start_time, ELGG_VALUE_TIMESTAMP));
+				
+				return $qb->compare("{$main_alias}.entity_guid", 'NOT IN', $marked->getSQL());
 			};
 		}
 		
@@ -217,7 +230,7 @@ class Cron {
 							$url,
 							$host,
 							$entity->getURL(),
-							date(DATE_ISO8601, $entity->time_updated),
+							date(DATE_ATOM, $entity->time_updated),
 							$owner->getDisplayName(),
 							$owner->getURL(),
 							$owner->email,
