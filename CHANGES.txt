@@ -1,6 +1,10 @@
 Version history
 ===============
 
+11.0.2 (2026-12-17):
+
+- fixed: potential deadloop if no rescan interval was set
+
 11.0.1 (2026-11-12):
 
 - several small chores/fixes
